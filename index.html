@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Проект: 1 Месяц | Архитектурный чертёж</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-blue: #0a2540;
+            --grid-line: rgba(255, 255, 255, 0.08);
+            --grid-line-bold: rgba(255, 255, 255, 0.16);
+            --ink: #e6f1ff;
+            --ink-dim: rgba(230, 241, 255, 0.65);
+            --accent: #64ffda;
+            --accent-glow: rgba(100, 255, 218, 0.25);
+            --warn: #ffbe55;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-blue);
+            background-image: 
+                linear-gradient(to right, var(--grid-line-bold) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-line-bold) 1px, transparent 1px),
+                linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+            background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+            color: var(--ink);
+            font-family: 'JetBrains Mono', monospace;
+            min-height: 100vh;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow-x: hidden;
+        }
+
+        /* Внешняя рамка чертежа */
+        .drawing-sheet {
+            border: 2px solid var(--ink);
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            padding: 20px;
+            box-shadow: inset 0 0 0 4px var(--bg-blue), inset 0 0 0 5px var(--ink-dim);
+        }
+
+        /* Верхняя панель */
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            border-bottom: 1px dashed var(--ink-dim);
+            padding-bottom: 16px;
+            margin-bottom: 20px;
+        }
+
+        .title-block h1 {
+            font-size: clamp(1.1rem, 3vw, 1.6rem);
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .title-block p {
+            font-size: 0.8rem;
+            color: var(--ink-dim);
+            margin-top: 4px;
+        }
+
+        /* Переключатель режима времени */
+        .scale-toggle {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--ink);
+            color: var(--ink);
+            padding: 10px 14px;
+            font-family: inherit;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .scale-toggle:hover {
+            background: rgba(100, 255, 218, 0.12);
+            border-color: var(--accent);
+        }
+
+        .scale-toggle.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        .dot-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--ink-dim);
+            transition: background 0.25s;
+        }
+
+        .scale-toggle.active .dot-indicator {
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent);
+        }
+
+        /* Поле самого чертежа */
+        .blueprint-canvas {
+            position: relative;
+            flex: 1;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin: 10px 0;
+        }
+
+        /* SVG схема */
+        .schema-svg {
+            width: 100%;
+            max-width: 780px;
+            height: auto;
+            overflow: visible;
+        }
+
+        .line-draw {
+            stroke: var(--ink);
+            stroke-width: 1.5;
+            fill: none;
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: draw 2.2s ease forwards;
+        }
+
+        .line-dashed {
+            stroke: var(--ink-dim);
+            stroke-width: 1;
+            stroke-dasharray: 5, 5;
+            fill: none;
+        }
+
+        .schema-label {
+            fill: var(--ink-dim);
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .schema-label-bold {
+            fill: var(--ink);
+            font-size: 12px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        @keyframes draw {
+            to { stroke-dashoffset: 0; }
+        }
+
+        /* Интерактивные узлы (точки) */
+        .node-group {
+            cursor: pointer;
+        }
+
+        .node-pulse {
+            fill: none;
+            stroke: var(--accent);
+            stroke-width: 1.5;
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: pulse 2s infinite;
+        }
+
+        .node-core {
+            fill: var(--bg-blue);
+            stroke: var(--accent);
+            stroke-width: 2.5;
+            transition: all 0.2s ease;
+        }
+
+        .node-group:hover .node-core,
+        .node-group.selected .node-core {
+            fill: var(--accent);
+            r: 9;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.9; }
+            100% { transform: scale(2.4); opacity: 0; }
+        }
+
+        /* Карточка-сноска при клике на узел */
+        .spec-card {
+            width: 100%;
+            max-width: 780px;
+            background: rgba(10, 37, 64, 0.92);
+            border: 1px solid var(--accent);
+            padding: 18px 20px;
+            margin-top: 16px;
+            position: relative;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            transition: all 0.3s ease;
+        }
+
+        .spec-card::before {
+            content: "ТЕХНИЧЕСКАЯ ВЫНОСКА // КЛИКНИ НА ТОЧКИ ВЫШЕ";
+            position: absolute;
+            top: -9px;
+            left: 14px;
+            background: var(--bg-blue);
+            padding: 0 8px;
+            font-size: 0.68rem;
+            color: var(--accent);
+            letter-spacing: 0.5px;
+        }
+
+        .spec-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            border-bottom: 1px solid var(--grid-line-bold);
+            padding-bottom: 6px;
+        }
+
+        .spec-date {
+            color: var(--accent);
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        .spec-code {
+            font-size: 0.75rem;
+            color: var(--ink-dim);
+        }
+
+        .spec-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .spec-desc {
+            font-size: 0.88rem;
+            line-height: 1.55;
+            color: var(--ink);
+        }
+
+        /* Нижняя часть: поздравление + архитектурный штамп */
+        .footer-grid {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 16px;
+            margin-top: 20px;
+            border-top: 1px solid var(--ink);
+            padding-top: 16px;
+        }
+
+        .note-box {
+            border: 1px dashed var(--ink-dim);
+            padding: 14px;
+            font-size: 0.85rem;
+            line-height: 1.6;
+        }
+
+        .note-box strong {
+            color: var(--accent);
+        }
+
+        /* Архитектурный штамп (основная надпись) */
+        .stamp-table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 0.72rem;
+        }
+
+        .stamp-table td {
+            border: 1px solid var(--ink);
+            padding: 6px 8px;
+        }
+
+        .stamp-label {
+            color: var(--ink-dim);
+            font-size: 0.65rem;
+            text-transform: uppercase;
+        }
+
+        .stamp-val {
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        .highlight-time {
+            color: var(--accent);
+        }
+
+        @media (max-width: 720px) {
+            .footer-grid {
+                grid-template-columns: 1fr;
+            }
+            .drawing-sheet {
+                padding: 12px;
+            }
+            .schema-label {
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="drawing-sheet">
+    <!-- Шапка чертежа -->
+    <div class="header">
+        <div class="title-block">
+            <h1>ЧЕРТЁЖ № 01 // НАШ ПЕРВЫЙ МЕСЯЦ</h1>
+            <p id="timer-display">Загрузка хронометража...</p>
+        </div>
+        <button class="scale-toggle" id="modeBtn" onclick="toggleTimeMode()">
+            <span class="dot-indicator"></span>
+            <span id="modeBtnText">РЕЖИМ: ПО КАЛЕНДАРЮ</span>
+        </button>
+    </div>
+
+    <!-- Схема / Интерактивный чертёж -->
+    <div class="blueprint-canvas">
+        <svg class="schema-svg" viewBox="0 0 760 250">
+            <!-- Размерная линия сверху -->
+            <line x1="70" y1="30" x2="690" y2="30" class="line-dashed"/>
+            <line x1="70" y1="22" x2="70" y2="38" stroke="#e6f1ff" stroke-width="1.5"/>
+            <line x1="690" y1="22" x2="690" y2="38" stroke="#e6f1ff" stroke-width="1.5"/>
+            <text x="380" y="22" text-anchor="middle" class="schema-label-bold" id="dimensionText">
+                РАСЧЁТ ДЛИНЫ...
+            </text>
+
+            <!-- Основная несущая балка / ось времени -->
+            <polyline points="70,140 260,140 330,95 490,95 560,140 690,140" class="line-draw"/>
+            
+            <!-- Вспомогательные архитектурные выноски и треугольники жесткости -->
+            <polygon points="70,140 55,165 85,165" class="line-dashed"/>
+            <line x1="45" y1="165" x2="95" y2="165" stroke="#e6f1ff" stroke-width="1.5"/>
+            
+            <line x1="260" y1="140" x2="260" y2="185" class="line-dashed"/>
+            <line x1="490" y1="95" x2="490" y2="185" class="line-dashed"/>
+            <line x1="690" y1="140" x2="690" y2="185" class="line-dashed"/>
+
+            <!-- УЗЕЛ 1: 16.10 -->
+            <g class="node-group selected" onclick="selectNode(0, this)">
+                <circle cx="70" cy="140" r="8" class="node-pulse"/>
+                <circle cx="70" cy="140" r="7" class="node-core"/>
+                <text x="70" y="195" text-anchor="middle" class="schema-label-bold">16.10</text>
+                <text x="70" y="210" text-anchor="middle" class="schema-label">УЗЕЛ 01</text>
+            </g>
+
+            <!-- УЗЕЛ 2: 18.10 -->
+            <g class="node-group" onclick="selectNode(1, this)">
+                <circle cx="260" cy="140" r="8" class="node-pulse"/>
+                <circle cx="260" cy="140" r="7" class="node-core"/>
+                <text x="260" y="195" text-anchor="middle" class="schema-label-bold">18.10</text>
+                <text x="260" y="210" text-anchor="middle" class="schema-label">УЗЕЛ 02</text>
+            </g>
+
+            <!-- УЗЕЛ 3: 03.11 -->
+            <g class="node-group" onclick="selectNode(2, this)">
+                <circle cx="490" cy="95" r="8" class="node-pulse"/>
+                <circle cx="490" cy="95" r="7" class="node-core"/>
+                <text x="490" y="195" text-anchor="middle" class="schema-label-bold">03.11</text>
+                <text x="490" y="210" text-anchor="middle" class="schema-label">УЗЕЛ 03</text>
+            </g>
+
+            <!-- УЗЕЛ 4: 16.11 (Гулянки и 1 месяц) -->
+            <g class="node-group" onclick="selectNode(3, this)">
+                <circle cx="690" cy="140" r="8" class="node-pulse"/>
+                <circle cx="690" cy="140" r="7" class="node-core"/>
+                <text x="690" y="195" text-anchor="middle" class="schema-label-bold">16.11</text>
+                <text x="690" y="210" text-anchor="middle" class="schema-label">УЗЕЛ 04</text>
+            </g>
+        </svg>
+
+        <!-- Блок описания выбранного узла -->
+        <div class="spec-card" id="specCard">
+            <div class="spec-header">
+                <span class="spec-date" id="specDate">16.10.2026 // СТАРТ ПРОЕКТА</span>
+                <span class="spec-code" id="specCode">ЭЛЕМЕНТ: ФУНДАМЕНТ</span>
+            </div>
+            <div class="spec-title" id="specTitle">Краш-тест в первый же день</div>
+            <div class="spec-desc" id="specDesc">
+                Сломал руку, поехал в травмпункт — а заодно и начал отношения. Любой другой проект с такого старта бы не взлетел, но наша конструкция оказалась прочной с самой первой секунды.
+            </div>
+        </div>
+    </div>
+
+    <!-- Нижняя панель: текст + штамп -->
+    <div class="footer-grid">
+        <div class="note-box">
+            <strong>ПОЯСНИТЕЛЬНАЯ ЗАПИСКА:</strong><br>
+            По всем законам физики и календаря прошёл всего один месяц. Но из-за наших гулянок, приколов и моментов кажется, что мы знакомы уже целую вечность. С первым месяцем нас — дальше строим ещё масштабнее!
+        </div>
+
+        <table class="stamp-table">
+            <tr>
+                <td colspan="2">
+                    <div class="stamp-label">Объект</div>
+                    <div class="stamp-val">Отношения (Этап 1: Первый месяц)</div>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <div class="stamp-label">Архитектор</div>
+                    <div class="stamp-val" id="herName">Алена</div>
+                </td>
+                <td>
+                    <div class="stamp-label">Инженер</div>
+                    <div class="stamp-val" id="myName">Женя</div>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <div class="stamp-label">Масштаб</div>
+                    <div class="stamp-val highlight-time" id="scaleVal">1 : 1 (1 МЕСЯЦ)</div>
+                </td>
+                <td>
+                    <div class="stamp-label">Статус</div>
+                    <div class="stamp-val" style="color: var(--accent);">ПРИНЯТО В РАБОТУ</div>
+                </td>
+            </tr>
+        </table>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // НАСТРОЙКИ — МОЖЕШЬ ПОМЕНЯТЬ ТЕКСТЫ ЗДЕСЬ
+    // ==========================================
+    const CONFIG = {
+        herName: "Алена",
+        myName: "Женя",
+        startDate: "2026-10-16T12:23:00",
+        
+        nodes: [
+            {
+                date: "16.10.2026 // СТАРТ ПРОЕКТА",
+                code: "ЭЛЕМЕНТ: ФУНДАМЕНТ",
+                title: "Краш-тест в первый же день",
+                desc: "Сломал руку, поехал в травмпункт — а заодно и начал отношения. Любой другой проект с такого старта бы не взлетел, но наша конструкция оказалась прочной с самой первой секунды."
+            },
+            {
+                date: "18.10.2026 // ОПОРНАЯ ТОЧКА",
+                code: "ЭЛЕМЕНТ: НЕСУЩАЯ СТЕНА",
+                title: "День рождения папы",
+                desc: "Прошло всего два дня с начала, а мы уже на важном семейном событии. Темп строительства отношений сразу задали максимальный."
+            },
+            {
+                date: "03.11.2026 // СМЕНА ЛАНДШАФТА",
+                code: "ЭЛЕМЕНТ: ВНЕШНЯЯ ОТДЕЛКА",
+                title: "Первый снег",
+                desc: "Выпал первый снег, а вместе с ним — куча новых атмосферных моментов. Даже холодная погода не помешала, когда рядом нужный человек."
+            },
+            {
+                date: "16.10 — 16.11 // НЕПРЕРЫВНЫЙ ЦИКЛ",
+                code: "ЭЛЕМЕНТ: КОММУНИКАЦИИ",
+                title: "Наши гулянки и плотность времени",
+                desc: "Бесконечные прогулки, разговоры и смех. Из-за них этот один месяц ощущается так, будто мы вместе уже полгода или целую вечность."
+            }
+        ]
+    };
+
+    // Инициализация имён
+    document.getElementById('herName').textContent = CONFIG.herName;
+    document.getElementById('myName').textContent = CONFIG.myName;
+
+    // Выбор узла на чертеже
+    function selectNode(index, el) {
+        document.querySelectorAll('.node-group').forEach(g => g.classList.remove('selected'));
+        el.classList.add('selected');
+
+        const data = CONFIG.nodes[index];
+        const card = document.getElementById('specCard');
+        
+        card.style.opacity = '0.4';
+        setTimeout(() => {
+            document.getElementById('specDate').textContent = data.date;
+            document.getElementById('specCode').textContent = data.code;
+            document.getElementById('specTitle').textContent = data.title;
+            document.getElementById('specDesc').textContent = data.desc;
+            card.style.opacity = '1';
+        }, 120);
+    }
+
+    // Переключатель «Календарь vs Ощущения»
+    let isFeelsMode = false;
+
+    function toggleTimeMode() {
+        isFeelsMode = !isFeelsMode;
+        updateView();
+    }
+
+    // Обновление всех текстов и таймера
+    function updateView() {
+        const start = new Date(CONFIG.startDate).getTime();
+        const now = new Date().getTime();
+        const realDiff = Math.max(0, now - start);
+
+        const days = Math.floor(realDiff / (1000 * 60 * 60 * 24));
+        const totalHours = Math.floor(realDiff / (1000 * 60 * 60));
+        const hours = Math.floor((realDiff / (1000 * 60 * 60)) % 24);
+        const mins = Math.floor((realDiff / 1000 / 60) % 60);
+        const secs = Math.floor((realDiff / 1000) % 60);
+
+        const btn = document.getElementById('modeBtn');
+        const btnText = document.getElementById('modeBtnText');
+        const dimText = document.getElementById('dimensionText');
+        const scaleVal = document.getElementById('scaleVal');
+        const timerDisplay = document.getElementById('timer-display');
+
+        if (isFeelsMode) {
+            btn.classList.add('active');
+            btnText.textContent = "РЕЖИМ: ПО ОЩУЩЕНИЯМ (БЕСКОНЕЧНОСТЬ)";
+            dimText.textContent = "L = ЦЕЛАЯ ЖИЗНЬ (АНОМАЛИЯ ПЛОТНОСТИ ВРЕМЕНИ)";
+            dimText.style.fill = "#64ffda";
+            scaleVal.textContent = "1 : ∞ (КАК ВЕЧНОСТЬ)";
+            timerDisplay.textContent = "ХРОНОМЕТРАЖ: ∞ (аномалия плотности)";
+        } else {
+            btn.classList.remove('active');
+            btnText.textContent = `РЕЖИМ: ПО КАЛЕНДАРЮ (${days} ДН.)`;
+            dimText.textContent = `L = ${days} ДН. (${totalHours} ЧАСОВ)`;
+            dimText.style.fill = "#e6f1ff";
+            scaleVal.textContent = "1 : 1 (1 МЕСЯЦ)";
+            timerDisplay.textContent = 
+                `ХРОНОМЕТРАЖ: ${days} дн. ${hours} ч. ${mins} мин. ${secs} сек. с момента закладки фундамента`;
+        }
+    }
+
+    setInterval(updateView, 1000);
+    updateView();
+</script>
+
+</body>
+</html>
